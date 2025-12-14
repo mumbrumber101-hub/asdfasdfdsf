@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Past Master — Logic Map</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            background: #1a1a1a;
+            overflow: hidden;
+            width: 100vw;
+            height: 100vh;
+            font-family: 'EB Garamond', Georgia, serif;
+        }
+        
+        .container {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            cursor: grab;
+            position: relative;
+        }
+        
+        .container:active {
+            cursor: grabbing;
+        }
+        
+        #map-image {
+            position: absolute;
+            transform-origin: 0 0;
+            transition: none;
+            max-width: none;
+        }
+        
+        #map-image.crisp {
+            image-rendering: -webkit-optimize-contrast;
+            image-rendering: crisp-edges;
+        }
+        
+        #map-image.smooth {
+            image-rendering: auto;
+        }
+        
+        .controls {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(40, 36, 32, 0.9);
+            padding: 10px 20px;
+            border-radius: 8px;
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            z-index: 100;
+            border: 1px solid rgba(139, 119, 101, 0.3);
+        }
+        
+        .controls button {
+            background: #4a4239;
+            color: #e8e4df;
+            border: 1px solid #6b5d4d;
+            padding: 8px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-family: inherit;
+            font-size: 14px;
+        }
+        
+        .controls button:hover {
+            background: #5a5249;
+        }
+        
+        .zoom-level {
+            color: #c4b8a8;
+            font-size: 14px;
+            min-width: 60px;
+            text-align: center;
+        }
+        
+        .help-text {
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(40, 36, 32, 0.9);
+            color: #c4b8a8;
+            padding: 8px 16px;
+            border-radius: 6px;
+            font-size: 13px;
+            border: 1px solid rgba(139, 119, 101, 0.3);
+            opacity: 0.8;
+        }
+    </style>
+</head>
+<body>
+    <div class="help-text">Scroll to zoom · Click and drag to pan · View at 100% for sharpest text</div>
+    
+    <div class="container" id="container">
+        <img id="map-image" src="past_master_logic_map.png" alt="Past Master Logic Map">
+    </div>
+    
+    <div class="controls">
+        <button onclick="zoomIn()">+ Zoom In</button>
+        <span class="zoom-level" id="zoom-level">100%</span>
+        <button onclick="zoomOut()">− Zoom Out</button>
+        <button onclick="resetView()">100%</button>
+        <button onclick="fitToScreen()">Fit</button>
+        <button onclick="toggleRender()" id="render-btn">Crisp</button>
+    </div>
+
+    <script>
+        const container = document.getElementById('container');
+        const img = document.getElementById('map-image');
+        const zoomDisplay = document.getElementById('zoom-level');
+        
+        let scale = 1;
+        let posX = 0;
+        let posY = 0;
+        let isDragging = false;
+        let startX, startY;
+        
+        const minScale = 0.1;
+        const maxScale = 5;
+        const zoomFactor = 0.1;
+        
+        // Wait for image to load
+        img.onload = function() {
+            resetView(); // Start at 100% for maximum crispness
+        };
+        
+        function updateTransform() {
+            img.style.transform = `translate(${posX}px, ${posY}px) scale(${scale})`;
+            zoomDisplay.textContent = Math.round(scale * 100) + '%';
+        }
+        
+        function zoomAt(clientX, clientY, delta) {
+            const rect = container.getBoundingClientRect();
+            const mouseX = clientX - rect.left;
+            const mouseY = clientY - rect.top;
+            
+            // Point on image before zoom
+            const imgX = (mouseX - posX) / scale;
+            const imgY = (mouseY - posY) / scale;
+            
+            // Apply zoom
+            const newScale = Math.max(minScale, Math.min(maxScale, scale + delta));
+            
+            if (newScale !== scale) {
+                scale = newScale;
+                
+                // Adjust position to zoom at mouse point
+                posX = mouseX - imgX * scale;
+                posY = mouseY - imgY * scale;
+                
+                updateTransform();
+            }
+        }
+        
+        // Mouse wheel zoom
+        container.addEventListener('wheel', function(e) {
+            e.preventDefault();
+            const delta = e.deltaY > 0 ? -zoomFactor : zoomFactor;
+            zoomAt(e.clientX, e.clientY, delta * scale);
+        }, { passive: false });
+        
+        // Pan functionality
+        container.addEventListener('mousedown', function(e) {
+            isDragging = true;
+            startX = e.clientX - posX;
+            startY = e.clientY - posY;
+            container.style.cursor = 'grabbing';
+        });
+        
+        document.addEventListener('mousemove', function(e) {
+            if (!isDragging) return;
+            posX = e.clientX - startX;
+            posY = e.clientY - startY;
+            updateTransform();
+        });
+        
+        document.addEventListener('mouseup', function() {
+            isDragging = false;
+            container.style.cursor = 'grab';
+        });
+        
+        // Button controls
+        function zoomIn() {
+            const centerX = container.clientWidth / 2;
+            const centerY = container.clientHeight / 2;
+            zoomAt(centerX, centerY, zoomFactor * scale);
+        }
+        
+        function zoomOut() {
+            const centerX = container.clientWidth / 2;
+            const centerY = container.clientHeight / 2;
+            zoomAt(centerX, centerY, -zoomFactor * scale);
+        }
+        
+        function resetView() {
+            scale = 1;
+            posX = (container.clientWidth - img.naturalWidth) / 2;
+            posY = (container.clientHeight - img.naturalHeight) / 2;
+            updateTransform();
+        }
+        
+        function fitToScreen() {
+            const containerW = container.clientWidth;
+            const containerH = container.clientHeight;
+            const imgW = img.naturalWidth;
+            const imgH = img.naturalHeight;
+            
+            const scaleX = (containerW - 40) / imgW;
+            const scaleY = (containerH - 80) / imgH;
+            scale = Math.min(scaleX, scaleY, 1);
+            
+            posX = (containerW - imgW * scale) / 2;
+            posY = (containerH - imgH * scale) / 2;
+            
+            updateTransform();
+        }
+        
+        // Handle window resize
+        window.addEventListener('resize', fitToScreen);
+        
+        // Render mode toggle
+        let isCrisp = true;
+        img.classList.add('crisp');
+        
+        function toggleRender() {
+            const btn = document.getElementById('render-btn');
+            if (isCrisp) {
+                img.classList.remove('crisp');
+                img.classList.add('smooth');
+                btn.textContent = 'Smooth';
+            } else {
+                img.classList.remove('smooth');
+                img.classList.add('crisp');
+                btn.textContent = 'Crisp';
+            }
+            isCrisp = !isCrisp;
+        }
+    </script>
+</body>
+</html>
